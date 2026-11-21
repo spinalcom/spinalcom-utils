@@ -24,17 +24,23 @@
 
 import { exec } from 'child_process';
 
+/**
+ * npm pack of a module into tarOutputDir. Resolves with the file name npm wrote (from npm pack --json), or undefined
+ * when npm did not say it: the name is not always <name>-<x.y.z>.tgz (a version like "v1.1.0" is kept as is).
+ */
 export async function execNpmPack(
   repoPath: string,
   tarOutputDir: string,
   moduleName: string
-): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const cmd = `npm pack --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2) > /dev/null`;
-    const childProcess = exec(cmd, { cwd: tarOutputDir, shell: '/bin/bash' });
+): Promise<string | undefined> {
+  return new Promise<string | undefined>((resolve, reject) => {
+    const cmd = `npm pack --json --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2)`;
+    const childProcess = exec(cmd, { cwd: tarOutputDir, shell: '/bin/bash', maxBuffer: 64 * 1024 * 1024 });
+    let stdout = '';
+    childProcess.stdout?.on('data', (d) => (stdout += d));
     childProcess.stderr?.pipe(process.stderr);
     childProcess.once('exit', (code) => {
-      if (code === 0) return resolve();
+      if (code === 0) return resolve(packedFileName(stdout));
       return reject(
         new Error(
           'npm pack failed for module: ' +
@@ -45,4 +51,17 @@ export async function execNpmPack(
       );
     });
   });
+}
+
+/** The file name in the output of npm pack --json (the last JSON array: scripts of the module may print before it). */
+export function packedFileName(stdout: string): string | undefined {
+  const start = stdout.lastIndexOf('\n[') >= 0 ? stdout.lastIndexOf('\n[') + 1 : stdout.indexOf('[');
+  if (start < 0) return undefined;
+  try {
+    const out = JSON.parse(stdout.slice(start));
+    const name = Array.isArray(out) ? out[0]?.filename : undefined;
+    return typeof name === 'string' ? name.split('/').pop() : undefined;
+  } catch {
+    return undefined;
+  }
 }

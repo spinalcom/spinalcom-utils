@@ -69,14 +69,14 @@ var simple_git_1 = require("simple-git");
 var execNpmPack_1 = require("../../utils/execNpmPack");
 function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostInstall) {
     return __awaiter(this, void 0, void 0, function () {
-        var repoPath, progress, git, modulePackageJson;
-        return __generator(this, function (_a) {
-            switch (_a.label) {
+        var repoPath, progress, git, modulePackageJson, _a;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
                 case 0:
                     repoPath = (0, path_1.resolve)(cacheDir, 'tmp', (0, crypto_1.randomUUID)());
                     return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
                 case 1:
-                    _a.sent();
+                    _b.sent();
                     progress = function (_a) {
                         var progress = _a.progress;
                         bar.update(progress, { modulename: repo.moduleName });
@@ -85,30 +85,31 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
                     if (!repo.commit) return [3 /*break*/, 3];
                     return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--branch', repo.commit, '--single-branch', repoPath)];
                 case 2:
-                    _a.sent();
+                    _b.sent();
                     return [3 /*break*/, 5];
                 case 3: return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--single-branch', repoPath)];
                 case 4:
-                    _a.sent();
-                    _a.label = 5;
+                    _b.sent();
+                    _b.label = 5;
                 case 5:
                     bar.update(100);
                     return [4 /*yield*/, (0, readAndEditPackageJson_1.readAndEditPackageJson)(repoPath, addPostInstall, true)];
                 case 6:
-                    modulePackageJson = _a.sent();
+                    modulePackageJson = _b.sent();
                     bar.update(101, {
                         modulename: "".concat(repo.moduleName, "@").concat(modulePackageJson.version),
                     });
                     repo.version = modulePackageJson.version;
+                    _a = repo;
                     return [4 /*yield*/, (0, execNpmPack_1.execNpmPack)(repoPath, tarOutputDir, repo.moduleName)];
                 case 7:
-                    _a.sent();
+                    _a.tarball = _b.sent();
                     return [4 /*yield*/, (0, promises_1.rm)(repoPath, {
                             force: true,
                             recursive: true,
                         })];
                 case 8:
-                    _a.sent();
+                    _b.sent();
                     bar.update(110);
                     return [2 /*return*/, modulePackageJson];
             }

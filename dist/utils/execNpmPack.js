@@ -59,19 +59,25 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.execNpmPack = void 0;
+exports.packedFileName = exports.execNpmPack = void 0;
 var child_process_1 = require("child_process");
+/**
+ * npm pack of a module into tarOutputDir. Resolves with the file name npm wrote (from npm pack --json), or undefined
+ * when npm did not say it: the name is not always <name>-<x.y.z>.tgz (a version like "v1.1.0" is kept as is).
+ */
 function execNpmPack(repoPath, tarOutputDir, moduleName) {
     return __awaiter(this, void 0, void 0, function () {
         return __generator(this, function (_a) {
             return [2 /*return*/, new Promise(function (resolve, reject) {
-                    var _a;
-                    var cmd = "npm pack --pack-destination=\"".concat(tarOutputDir, "\" \"").concat(repoPath, "\" 2> >(grep -v \"npm notice\" >&2) > /dev/null");
-                    var childProcess = (0, child_process_1.exec)(cmd, { cwd: tarOutputDir, shell: '/bin/bash' });
-                    (_a = childProcess.stderr) === null || _a === void 0 ? void 0 : _a.pipe(process.stderr);
+                    var _a, _b;
+                    var cmd = "npm pack --json --pack-destination=\"".concat(tarOutputDir, "\" \"").concat(repoPath, "\" 2> >(grep -v \"npm notice\" >&2)");
+                    var childProcess = (0, child_process_1.exec)(cmd, { cwd: tarOutputDir, shell: '/bin/bash', maxBuffer: 64 * 1024 * 1024 });
+                    var stdout = '';
+                    (_a = childProcess.stdout) === null || _a === void 0 ? void 0 : _a.on('data', function (d) { return (stdout += d); });
+                    (_b = childProcess.stderr) === null || _b === void 0 ? void 0 : _b.pipe(process.stderr);
                     childProcess.once('exit', function (code) {
                         if (code === 0)
-                            return resolve();
+                            return resolve(packedFileName(stdout));
                         return reject(new Error('npm pack failed for module: ' +
                             moduleName +
                             ' with exit code: ' +
@@ -82,4 +88,20 @@ function execNpmPack(repoPath, tarOutputDir, moduleName) {
     });
 }
 exports.execNpmPack = execNpmPack;
+/** The file name in the output of npm pack --json (the last JSON array: scripts of the module may print before it). */
+function packedFileName(stdout) {
+    var _a;
+    var start = stdout.lastIndexOf('\n[') >= 0 ? stdout.lastIndexOf('\n[') + 1 : stdout.indexOf('[');
+    if (start < 0)
+        return undefined;
+    try {
+        var out = JSON.parse(stdout.slice(start));
+        var name_1 = Array.isArray(out) ? (_a = out[0]) === null || _a === void 0 ? void 0 : _a.filename : undefined;
+        return typeof name_1 === 'string' ? name_1.split('/').pop() : undefined;
+    }
+    catch (_b) {
+        return undefined;
+    }
+}
+exports.packedFileName = packedFileName;
 //# sourceMappingURL=execNpmPack.js.map

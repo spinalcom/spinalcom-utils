@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { existsSync } from 'fs';
 import { rm, writeFile } from 'fs/promises';
 import { CONFLIT_FILE_NAME } from '../../constants';
 import type { IConflit } from '../../interfaces/IConflit';
@@ -104,7 +105,13 @@ export async function handleInstall(
           itm.version!
         );
       const version = `${regRes?.groups?.Major}.${regRes?.groups?.Minor}.${regRes?.groups?.Patch}`;
-      return resolve(tarOutputDir, `${itm.moduleName}-${version}.tgz`);
+      // the archive npm pack wrote; else <name>-<version as written>.tgz, else <name>-<x.y.z>.tgz
+      const base = itm.moduleName.replace(/^@/, '').replace(/\//g, '-');
+      const candidates = [itm.tarball, `${base}-${itm.version}.tgz`, `${base}-${version}.tgz`].filter(
+        (x): x is string => !!x
+      );
+      const found = candidates.find((f) => existsSync(resolve(tarOutputDir, f)));
+      return resolve(tarOutputDir, found ?? candidates[candidates.length - 1]);
     });
     console.log('Start installing spinalcom dependencies...');
     await execNpmInstall(packageJsonPath, pathPackageToInstall);

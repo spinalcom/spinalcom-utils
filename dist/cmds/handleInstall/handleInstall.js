@@ -60,6 +60,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.handleInstall = void 0;
+var fs_1 = require("fs");
 var promises_1 = require("fs/promises");
 var constants_1 = require("../../constants");
 var getJSONFilePath_1 = require("../../utils/getJSONFilePath");
@@ -123,7 +124,11 @@ function handleInstall(packageToInstall, options) {
                         var _a, _b, _c;
                         var regRes = /^v?(?<Major>0|(?:[1-9]\d*))(?:\.(?<Minor>0|(?:[1-9]\d*))(?:\.(?<Patch>0|(?:[1-9]\d*)))?(?:\-(?<PreRelease>[0-9A-Z\.-]+))?(?:\+(?<Meta>[0-9A-Z\.-]+))?)?/i.exec(itm.version);
                         var version = "".concat((_a = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _a === void 0 ? void 0 : _a.Major, ".").concat((_b = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _b === void 0 ? void 0 : _b.Minor, ".").concat((_c = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _c === void 0 ? void 0 : _c.Patch);
-                        return (0, path_1.resolve)(tarOutputDir, "".concat(itm.moduleName, "-").concat(version, ".tgz"));
+                        // the archive npm pack wrote; else <name>-<version as written>.tgz, else <name>-<x.y.z>.tgz
+                        var base = itm.moduleName.replace(/^@/, '').replace(/\//g, '-');
+                        var candidates = [itm.tarball, "".concat(base, "-").concat(itm.version, ".tgz"), "".concat(base, "-").concat(version, ".tgz")].filter(function (x) { return !!x; });
+                        var found = candidates.find(function (f) { return (0, fs_1.existsSync)((0, path_1.resolve)(tarOutputDir, f)); });
+                        return (0, path_1.resolve)(tarOutputDir, found !== null && found !== void 0 ? found : candidates[candidates.length - 1]);
                     });
                     console.log('Start installing spinalcom dependencies...');
                     return [4 /*yield*/, (0, execNpmInstall_1.execNpmInstall)(packageJsonPath, pathPackageToInstall)];

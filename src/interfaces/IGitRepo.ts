@@ -29,4 +29,6 @@ export interface IGitRepo {
   moduleName: string;
   from: string;
   version?: string;
+  /** file name of the archive written by npm pack (npm keeps an invalid version as is, e.g. name-v1.1.0.tgz) */
+  tarball?: string;
 }
