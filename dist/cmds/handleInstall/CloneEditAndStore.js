@@ -68,15 +68,16 @@ var crypto_1 = require("crypto");
 var simple_git_1 = require("simple-git");
 var execNpmPack_1 = require("../../utils/execNpmPack");
 function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostInstall) {
+    var _a;
     return __awaiter(this, void 0, void 0, function () {
-        var repoPath, progress, git, modulePackageJson, _a;
-        return __generator(this, function (_b) {
-            switch (_b.label) {
+        var repoPath, progress, git, url, error_1, modulePackageJson, _b;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
                 case 0:
                     repoPath = (0, path_1.resolve)(cacheDir, 'tmp', (0, crypto_1.randomUUID)());
                     return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
                 case 1:
-                    _b.sent();
+                    _c.sent();
                     progress = function (_a) {
                         var progress = _a.progress;
                         bar.update(progress, { modulename: repo.moduleName });
@@ -85,31 +86,57 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
                     if (!repo.commit) return [3 /*break*/, 3];
                     return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--branch', repo.commit, '--single-branch', repoPath)];
                 case 2:
-                    _b.sent();
-                    return [3 /*break*/, 5];
-                case 3: return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--single-branch', repoPath)];
+                    _c.sent();
+                    return [3 /*break*/, 13];
+                case 3:
+                    if (!process.env.SPINAL_BRANCH) return [3 /*break*/, 11];
+                    url = "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git");
+                    _c.label = 4;
                 case 4:
-                    _b.sent();
-                    _b.label = 5;
+                    _c.trys.push([4, 6, , 10]);
+                    return [4 /*yield*/, git.raw('clone', url, '--branch', process.env.SPINAL_BRANCH, '--single-branch', repoPath)];
                 case 5:
+                    _c.sent();
+                    console.log("".concat(repo.moduleName, ": branch ").concat(process.env.SPINAL_BRANCH));
+                    return [3 /*break*/, 10];
+                case 6:
+                    error_1 = _c.sent();
+                    if (!/Remote branch .* not found/i.test(String((_a = error_1 === null || error_1 === void 0 ? void 0 : error_1.message) !== null && _a !== void 0 ? _a : error_1)))
+                        throw error_1;
+                    return [4 /*yield*/, (0, promises_1.rm)(repoPath, { force: true, recursive: true })];
+                case 7:
+                    _c.sent();
+                    return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
+                case 8:
+                    _c.sent();
+                    return [4 /*yield*/, git.raw('clone', url, '--single-branch', repoPath)];
+                case 9:
+                    _c.sent();
+                    return [3 /*break*/, 10];
+                case 10: return [3 /*break*/, 13];
+                case 11: return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--single-branch', repoPath)];
+                case 12:
+                    _c.sent();
+                    _c.label = 13;
+                case 13:
                     bar.update(100);
                     return [4 /*yield*/, (0, readAndEditPackageJson_1.readAndEditPackageJson)(repoPath, addPostInstall, true)];
-                case 6:
-                    modulePackageJson = _b.sent();
+                case 14:
+                    modulePackageJson = _c.sent();
                     bar.update(101, {
                         modulename: "".concat(repo.moduleName, "@").concat(modulePackageJson.version),
                     });
                     repo.version = modulePackageJson.version;
-                    _a = repo;
+                    _b = repo;
                     return [4 /*yield*/, (0, execNpmPack_1.execNpmPack)(repoPath, tarOutputDir, repo.moduleName)];
-                case 7:
-                    _a.tarball = _b.sent();
+                case 15:
+                    _b.tarball = _c.sent();
                     return [4 /*yield*/, (0, promises_1.rm)(repoPath, {
                             force: true,
                             recursive: true,
                         })];
-                case 8:
-                    _b.sent();
+                case 16:
+                    _c.sent();
                     bar.update(110);
                     return [2 /*return*/, modulePackageJson];
             }
