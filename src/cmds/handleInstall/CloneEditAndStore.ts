@@ -58,18 +58,24 @@ export async function CloneEditAndStore(
       repoPath
     );
   } else if (process.env.SPINAL_BRANCH) {
-    // a release channel (Spinal Fleet beta): the library's branch of that name when it has one, else its default
-    // branch as without it
+    // a release channel (Spinal Fleet beta / alpha): the first branch of the list (SPINAL_BRANCH=alpha,beta) the
+    // library has, else its default branch as without it
     const url = `https://github.com/${repo.gitowner}/${repo.gitname}.git`;
-    try {
-      await git.raw('clone', url, '--branch', process.env.SPINAL_BRANCH, '--single-branch', repoPath);
-      console.log(`${repo.moduleName}: branch ${process.env.SPINAL_BRANCH}`);
-    } catch (error) {
-      if (!/Remote branch .* not found/i.test(String((error as Error)?.message ?? error))) throw error;
-      await rm(repoPath, { force: true, recursive: true });
-      await mkdirp(repoPath);
-      await git.raw('clone', url, '--single-branch', repoPath);
+    const branches = process.env.SPINAL_BRANCH.split(',').map((b) => b.trim()).filter(Boolean);
+    let cloned = false;
+    for (const branch of branches) {
+      try {
+        await git.raw('clone', url, '--branch', branch, '--single-branch', repoPath);
+        console.log(`${repo.moduleName}: branch ${branch}`);
+        cloned = true;
+        break;
+      } catch (error) {
+        if (!/Remote branch .* not found/i.test(String((error as Error)?.message ?? error))) throw error;
+        await rm(repoPath, { force: true, recursive: true });
+        await mkdirp(repoPath);
+      }
     }
+    if (!cloned) await git.raw('clone', url, '--single-branch', repoPath);
   } else {
     await git.raw(
       'clone',
