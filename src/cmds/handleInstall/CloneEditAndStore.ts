@@ -47,7 +47,9 @@ export async function CloneEditAndStore(
     bar.update(progress, { modulename: repo.moduleName });
   };
 
-  const git: SimpleGit = simpleGit({ progress });
+  // simple-git >= 4 drops the GIT_* variables (GIT_TERMINAL_PROMPT, GIT_CONFIG_COUNT/KEY/VALUE, GIT_SSH_COMMAND...)
+  // and a few others of our environment before running git: let them all through, as simple-git 3 did
+  const git: SimpleGit = simpleGit({ progress, allowEnvironment: Object.keys(process.env) });
   if (repo.commit) {
     await git.raw(
       'clone',

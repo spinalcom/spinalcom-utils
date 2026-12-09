@@ -23,10 +23,10 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.hasConflitNotResolved = void 0;
-var constants_1 = require("../../constants");
+exports.hasConflitNotResolved = hasConflitNotResolved;
+const constants_1 = require("../../constants");
 function hasConflitNotResolved(res) {
-    for (var key in res) {
+    for (const key in res) {
         if (Object.prototype.hasOwnProperty.call(res, key)) {
             if (res[key].forceCommit === constants_1.EDIT_ME_STRING) {
                 return true;
@@ -35,5 +35,4 @@ function hasConflitNotResolved(res) {
     }
     return false;
 }
-exports.hasConflitNotResolved = hasConflitNotResolved;
 //# sourceMappingURL=hasConflitNotResolved.js.map

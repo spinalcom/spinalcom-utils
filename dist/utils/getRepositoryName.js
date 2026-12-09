@@ -22,43 +22,26 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-var __read = (this && this.__read) || function (o, n) {
-    var m = typeof Symbol === "function" && o[Symbol.iterator];
-    if (!m) return o;
-    var i = m.call(o), r, ar = [], e;
-    try {
-        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);
-    }
-    catch (error) { e = { error: error }; }
-    finally {
-        try {
-            if (r && !r.done && (m = i["return"])) m.call(i);
-        }
-        finally { if (e) throw e.error; }
-    }
-    return ar;
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getRepositoryName = void 0;
-var constants_1 = require("../constants");
+exports.getRepositoryName = getRepositoryName;
+const constants_1 = require("../constants");
 function getRepositoryName(moduleName, repositoryURI, from, resolvedConfit) {
-    var _a, _b;
-    var res = constants_1.PARSE_REG_REPOSITORY.exec(repositoryURI);
-    if ((_a = res === null || res === void 0 ? void 0 : res.groups) === null || _a === void 0 ? void 0 : _a.gitname) {
-        var commit = ((_b = resolvedConfit[moduleName]) === null || _b === void 0 ? void 0 : _b.forceCommit) || res.groups.commit;
+    const res = constants_1.PARSE_REG_REPOSITORY.exec(repositoryURI);
+    if (res?.groups?.gitname) {
+        let commit = resolvedConfit[moduleName]?.forceCommit || res.groups.commit;
         return {
-            moduleName: moduleName,
+            moduleName,
             gitname: res.groups.gitname,
             gitowner: res.groups.owner,
-            commit: commit,
-            from: from,
+            commit,
+            from,
         };
     }
-    var _c = __read(repositoryURI.split(/@|#/), 2), module = _c[0], _commit = _c[1];
+    let [module, _commit] = repositoryURI.split(/@|#/);
     if (module.endsWith('.git'))
         module = module.replace(/\.git$/, '');
-    var gitName = module;
-    for (var ExecpMname in constants_1.EXCEPTION_MODULES) {
+    let gitName = module;
+    for (const ExecpMname in constants_1.EXCEPTION_MODULES) {
         if (Object.prototype.hasOwnProperty.call(constants_1.EXCEPTION_MODULES, ExecpMname)) {
             if (ExecpMname === module)
                 gitName = constants_1.EXCEPTION_MODULES[ExecpMname];
@@ -69,8 +52,7 @@ function getRepositoryName(moduleName, repositoryURI, from, resolvedConfit) {
         gitname: gitName,
         gitowner: constants_1.DEFAULT_GITOWNER,
         commit: _commit,
-        from: from,
+        from,
     };
 }
-exports.getRepositoryName = getRepositoryName;
 //# sourceMappingURL=getRepositoryName.js.map

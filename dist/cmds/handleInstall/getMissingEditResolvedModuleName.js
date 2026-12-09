@@ -23,17 +23,16 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getMissingEditResolvedModuleName = void 0;
-var constants_1 = require("../../constants");
+exports.getMissingEditResolvedModuleName = getMissingEditResolvedModuleName;
+const constants_1 = require("../../constants");
 function getMissingEditResolvedModuleName(resolvedConfit) {
-    var missing = [];
-    for (var moduleName in resolvedConfit) {
-        var item = resolvedConfit[moduleName];
+    const missing = [];
+    for (const moduleName in resolvedConfit) {
+        const item = resolvedConfit[moduleName];
         if (item.forceCommit === constants_1.EDIT_ME_STRING) {
             missing.push(moduleName);
         }
     }
     return missing;
 }
-exports.getMissingEditResolvedModuleName = getMissingEditResolvedModuleName;
 //# sourceMappingURL=getMissingEditResolvedModuleName.js.map

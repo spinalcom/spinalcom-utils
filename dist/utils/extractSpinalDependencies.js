@@ -23,11 +23,11 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.extractSpinalDependencies = void 0;
+exports.extractSpinalDependencies = extractSpinalDependencies;
 function extractSpinalDependencies(dependencies, spinalModules) {
     if (!dependencies)
         return;
-    for (var key in dependencies) {
+    for (const key in dependencies) {
         if (Object.prototype.hasOwnProperty.call(dependencies, key)) {
             if (key.toLowerCase().startsWith('spinal-')) {
                 spinalModules.set(key, dependencies[key]);
@@ -36,5 +36,4 @@ function extractSpinalDependencies(dependencies, spinalModules) {
         }
     }
 }
-exports.extractSpinalDependencies = extractSpinalDependencies;
 //# sourceMappingURL=extractSpinalDependencies.js.map
