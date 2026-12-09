@@ -23,10 +23,10 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-var commander_1 = require("commander");
-var constants_1 = require("./constants");
-var handleInstall_1 = require("./cmds/handleInstall/handleInstall");
-var promises_1 = require("fs/promises");
+const commander_1 = require("commander");
+const constants_1 = require("./constants");
+const handleInstall_1 = require("./cmds/handleInstall/handleInstall");
+const promises_1 = require("fs/promises");
 function main() {
     commander_1.program
         .name('spinalcom-utils')
@@ -35,7 +35,8 @@ function main() {
     commander_1.program
         .command('clear')
         .description('clear the cache folder')
-        .action(function () {
+        .allowExcessArguments() // commander >= 13 rejects extra arguments by default; keep accepting them as before
+        .action(() => {
         (0, promises_1.rm)(constants_1.DEFAULT_CACHE_DIR, {
             force: true,
             recursive: true,

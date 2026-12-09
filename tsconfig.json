@@ -1,12 +1,13 @@
 {
   "compilerOptions": {
-    "module": "CommonJS",
+    "target": "es2023",
+    "module": "node20",
+    "moduleResolution": "node16",
+    "rootDir": "src",
     "declaration": true,
     "sourceMap": true,
-    "moduleResolution": "node",
     "noImplicitAny": true,
     "outDir": "dist",
-    "downlevelIteration": true,
     "types": [
       "node"
     ]

@@ -23,10 +23,9 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getJSONFilePath = void 0;
-var path_1 = require("path");
-function getJSONFilePath(packageJsonPath, jsonFileName, isStrictName) {
-    if (isStrictName === void 0) { isStrictName = true; }
+exports.getJSONFilePath = getJSONFilePath;
+const path_1 = require("path");
+function getJSONFilePath(packageJsonPath, jsonFileName, isStrictName = true) {
     if (!packageJsonPath.endsWith('.json'))
         return (0, path_1.resolve)(packageJsonPath, jsonFileName);
     else if (!isStrictName)
@@ -34,5 +33,4 @@ function getJSONFilePath(packageJsonPath, jsonFileName, isStrictName) {
     else
         return (0, path_1.resolve)(packageJsonPath, '..', jsonFileName);
 }
-exports.getJSONFilePath = getJSONFilePath;
 //# sourceMappingURL=getJSONFilePath.js.map

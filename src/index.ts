@@ -36,6 +36,7 @@ function main() {
   program
     .command('clear')
     .description('clear the cache folder')
+    .allowExcessArguments() // commander >= 13 rejects extra arguments by default; keep accepting them as before
     .action(() => {
       rm(DEFAULT_CACHE_DIR, {
         force: true,

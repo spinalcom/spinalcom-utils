@@ -23,14 +23,13 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.pushInConfitMap = void 0;
+exports.pushInConfitMap = pushInConfitMap;
 function pushInConfitMap(conflitMap, repo, first) {
-    var arr = conflitMap.get(repo.moduleName);
+    let arr = conflitMap.get(repo.moduleName);
     if (!arr) {
         arr = [first];
         conflitMap.set(repo.moduleName, arr);
     }
     arr.push(repo);
 }
-exports.pushInConfitMap = pushInConfitMap;
 //# sourceMappingURL=pushInConfitMap.js.map
