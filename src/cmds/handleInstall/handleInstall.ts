@@ -35,6 +35,12 @@ import { cloneAndPackAll } from './cloneAndPackAll';
 import { resolve } from 'path';
 import { execNpmInstall } from '../../utils/execNpmInstall';
 import { readAndEditPackageJson } from '../../utils/readAndEditPackageJson';
+import {
+  SPINAL_LOCK_FILE_NAME,
+  makeSpinalLock,
+  readSpinalLock,
+  writeSpinalLock,
+} from '../../utils/spinalLock';
 export interface IInstallOpt {
   cache: string;
   path: string;
@@ -43,6 +49,10 @@ export interface IInstallOpt {
   save: boolean;
   addPostInstall: boolean;
   outputList: boolean;
+  update: boolean;
+  frozen: boolean;
+  ssh: boolean;
+  ignoreScripts: boolean;
 }
 
 export async function handleInstall(
@@ -50,6 +60,9 @@ export async function handleInstall(
   options: IInstallOpt
 ) {
   const timeStart = Date.now();
+  // a git login prompt in the terminal would block the parallel clones: fail instead (and retry over SSH).
+  // A GIT_ASKPASS program (e.g. VS Code) or a credential helper still answers.
+  if (process.env.GIT_TERMINAL_PROMPT === undefined) process.env.GIT_TERMINAL_PROMPT = '0';
   const cacheDirPath: string = resolve(options.cache);
   const mainPackageJsonPath: string = options.path;
   const conflitFilePath = getJSONFilePath(
@@ -65,15 +78,34 @@ export async function handleInstall(
       )} in ${conflitFilePath}`
     );
   }
-  const { conflitMap, seen, tarOutputDir, dependancies } =
-    await cloneAndPackAll(
+  const spinalLockPath = getJSONFilePath(mainPackageJsonPath, SPINAL_LOCK_FILE_NAME);
+  const spinalLock = await readSpinalLock(spinalLockPath);
+  if (options.frozen && !spinalLock) {
+    return console.error('--frozen: no %s next to package.json', SPINAL_LOCK_FILE_NAME);
+  }
+  let resolved;
+  try {
+    resolved = await cloneAndPackAll(
       packageToInstall,
       cacheDirPath,
       mainPackageJsonPath,
       resolvedConfit,
       options.dryRun,
-      options.addPostInstall
+      options.addPostInstall,
+      {
+        lock: spinalLock,
+        update: options.update,
+        frozen: options.frozen,
+        ssh: options.ssh,
+        ignoreScripts: options.ignoreScripts,
+      }
     );
+  } catch (error) {
+    console.error((error as Error).message ?? error);
+    process.exitCode = 1;
+    return;
+  }
+  const { conflitMap, seen, tarOutputDir, dependancies } = resolved;
   if (options.outputList) {
     const packages = Array.from(seen);
     await writeFile('spinalPackages.json', JSON.stringify(packages, null, 2));
@@ -88,18 +120,19 @@ export async function handleInstall(
   }
   const packages = Array.from(seen);
   console.log('%d Spinalcom package found :', packages.length);
-  packages.forEach((itm) => console.log(`  ${itm.moduleName}@${itm.version}`));
+  packages.forEach((itm) =>
+    console.log(
+      `  ${itm.moduleName}@${itm.version} ${itm.sha?.slice(0, 7) ?? ''}${itm.pin ? ' (locked)' : ''}`
+    )
+  );
   if (options.dryRun === false) {
     const packageJsonPath = getJSONFilePath(
       mainPackageJsonPath,
       'package.json',
       false
     );
-    if (options.onlySpinalcom === false) {
-      console.log('Start installing main dependencies...');
-      await execNpmInstall(packageJsonPath);
-    }
-    const pathPackageToInstall = packages.map((itm) => {
+    // one npm run: the main dependencies and the Spinalcom archives together (--only-spinalcom gives the same run)
+    const tarballs = packages.map((itm) => {
       const regRes =
         /^v?(?<Major>0|(?:[1-9]\d*))(?:\.(?<Minor>0|(?:[1-9]\d*))(?:\.(?<Patch>0|(?:[1-9]\d*)))?(?:\-(?<PreRelease>[0-9A-Z\.-]+))?(?:\+(?<Meta>[0-9A-Z\.-]+))?)?/i.exec(
           itm.version!
@@ -111,10 +144,21 @@ export async function handleInstall(
         (x): x is string => !!x
       );
       const found = candidates.find((f) => existsSync(resolve(tarOutputDir, f)));
-      return resolve(tarOutputDir, found ?? candidates[candidates.length - 1]);
+      return { name: itm.moduleName, path: resolve(tarOutputDir, found ?? candidates[candidates.length - 1]) };
     });
-    console.log('Start installing spinalcom dependencies...');
-    await execNpmInstall(packageJsonPath, pathPackageToInstall);
+    console.log('Start installing dependencies...');
+    try {
+      await execNpmInstall(packageJsonPath, tarballs, { ignoreScripts: options.ignoreScripts });
+    } catch (error) {
+      console.error((error as Error).message ?? error);
+      await rm(resolve(tarOutputDir, '..'), { force: true, recursive: true });
+      process.exitCode = 1;
+      return;
+    }
+    await writeSpinalLock(
+      spinalLockPath,
+      makeSpinalLock(packages, spinalLock, packageToInstall.length > 0)
+    );
     if (options.save) {
       await readAndEditPackageJson(
         mainPackageJsonPath,

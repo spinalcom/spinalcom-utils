@@ -72,55 +72,81 @@ var cloneAndPackAll_1 = require("./cloneAndPackAll");
 var path_1 = require("path");
 var execNpmInstall_1 = require("../../utils/execNpmInstall");
 var readAndEditPackageJson_1 = require("../../utils/readAndEditPackageJson");
+var spinalLock_1 = require("../../utils/spinalLock");
 function handleInstall(packageToInstall, options) {
+    var _a, _b;
     return __awaiter(this, void 0, void 0, function () {
-        var timeStart, cacheDirPath, mainPackageJsonPath, conflitFilePath, resolvedConfit, missing, _a, conflitMap, seen, tarOutputDir, dependancies, packages_1, res, packages, packageJsonPath, pathPackageToInstall;
-        return __generator(this, function (_b) {
-            switch (_b.label) {
+        var timeStart, cacheDirPath, mainPackageJsonPath, conflitFilePath, resolvedConfit, missing, spinalLockPath, spinalLock, resolved, error_1, conflitMap, seen, tarOutputDir, dependancies, packages_1, res, packages, packageJsonPath, tarballs, error_2;
+        return __generator(this, function (_c) {
+            switch (_c.label) {
                 case 0:
                     timeStart = Date.now();
+                    // a git login prompt in the terminal would block the parallel clones: fail instead (and retry over SSH).
+                    // A GIT_ASKPASS program (e.g. VS Code) or a credential helper still answers.
+                    if (process.env.GIT_TERMINAL_PROMPT === undefined)
+                        process.env.GIT_TERMINAL_PROMPT = '0';
                     cacheDirPath = (0, path_1.resolve)(options.cache);
                     mainPackageJsonPath = options.path;
                     conflitFilePath = (0, getJSONFilePath_1.getJSONFilePath)(mainPackageJsonPath, constants_1.CONFLIT_FILE_NAME);
                     return [4 /*yield*/, (0, getResolvedConflit_1.getResolvedConflit)(conflitFilePath)];
                 case 1:
-                    resolvedConfit = _b.sent();
+                    resolvedConfit = _c.sent();
                     missing = (0, getMissingEditResolvedModuleName_1.getMissingEditResolvedModuleName)(resolvedConfit);
                     if (missing.length > 0) {
                         return [2 /*return*/, console.error("Parse Error set attribute 'forceCommit' for module ".concat(missing.join(','), " in ").concat(conflitFilePath))];
                     }
-                    return [4 /*yield*/, (0, cloneAndPackAll_1.cloneAndPackAll)(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, options.dryRun, options.addPostInstall)];
+                    spinalLockPath = (0, getJSONFilePath_1.getJSONFilePath)(mainPackageJsonPath, spinalLock_1.SPINAL_LOCK_FILE_NAME);
+                    return [4 /*yield*/, (0, spinalLock_1.readSpinalLock)(spinalLockPath)];
                 case 2:
-                    _a = _b.sent(), conflitMap = _a.conflitMap, seen = _a.seen, tarOutputDir = _a.tarOutputDir, dependancies = _a.dependancies;
-                    if (!options.outputList) return [3 /*break*/, 4];
-                    packages_1 = Array.from(seen);
-                    return [4 /*yield*/, (0, promises_1.writeFile)('spinalPackages.json', JSON.stringify(packages_1, null, 2))];
+                    spinalLock = _c.sent();
+                    if (options.frozen && !spinalLock) {
+                        return [2 /*return*/, console.error('--frozen: no %s next to package.json', spinalLock_1.SPINAL_LOCK_FILE_NAME)];
+                    }
+                    _c.label = 3;
                 case 3:
-                    _b.sent();
-                    _b.label = 4;
+                    _c.trys.push([3, 5, , 6]);
+                    return [4 /*yield*/, (0, cloneAndPackAll_1.cloneAndPackAll)(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, options.dryRun, options.addPostInstall, {
+                            lock: spinalLock,
+                            update: options.update,
+                            frozen: options.frozen,
+                            ssh: options.ssh,
+                            ignoreScripts: options.ignoreScripts,
+                        })];
                 case 4:
-                    if (!conflitMap) return [3 /*break*/, 6];
-                    res = (0, transformConfitToJSON_1.transformConfitToJSON)(resolvedConfit, conflitMap);
-                    if (!(0, hasConflitNotResolved_1.hasConflitNotResolved)(res)) return [3 /*break*/, 6];
-                    return [4 /*yield*/, (0, promises_1.writeFile)(conflitFilePath, JSON.stringify(res, null, 2))];
+                    resolved = _c.sent();
+                    return [3 /*break*/, 6];
                 case 5:
-                    _b.sent();
-                    console.error('Some conflit found, edit file %s', conflitFilePath);
+                    error_1 = _c.sent();
+                    console.error((_a = error_1.message) !== null && _a !== void 0 ? _a : error_1);
+                    process.exitCode = 1;
                     return [2 /*return*/];
                 case 6:
+                    conflitMap = resolved.conflitMap, seen = resolved.seen, tarOutputDir = resolved.tarOutputDir, dependancies = resolved.dependancies;
+                    if (!options.outputList) return [3 /*break*/, 8];
+                    packages_1 = Array.from(seen);
+                    return [4 /*yield*/, (0, promises_1.writeFile)('spinalPackages.json', JSON.stringify(packages_1, null, 2))];
+                case 7:
+                    _c.sent();
+                    _c.label = 8;
+                case 8:
+                    if (!conflitMap) return [3 /*break*/, 10];
+                    res = (0, transformConfitToJSON_1.transformConfitToJSON)(resolvedConfit, conflitMap);
+                    if (!(0, hasConflitNotResolved_1.hasConflitNotResolved)(res)) return [3 /*break*/, 10];
+                    return [4 /*yield*/, (0, promises_1.writeFile)(conflitFilePath, JSON.stringify(res, null, 2))];
+                case 9:
+                    _c.sent();
+                    console.error('Some conflit found, edit file %s', conflitFilePath);
+                    return [2 /*return*/];
+                case 10:
                     packages = Array.from(seen);
                     console.log('%d Spinalcom package found :', packages.length);
-                    packages.forEach(function (itm) { return console.log("  ".concat(itm.moduleName, "@").concat(itm.version)); });
-                    if (!(options.dryRun === false)) return [3 /*break*/, 11];
+                    packages.forEach(function (itm) {
+                        var _a, _b;
+                        return console.log("  ".concat(itm.moduleName, "@").concat(itm.version, " ").concat((_b = (_a = itm.sha) === null || _a === void 0 ? void 0 : _a.slice(0, 7)) !== null && _b !== void 0 ? _b : '').concat(itm.pin ? ' (locked)' : ''));
+                    });
+                    if (!(options.dryRun === false)) return [3 /*break*/, 18];
                     packageJsonPath = (0, getJSONFilePath_1.getJSONFilePath)(mainPackageJsonPath, 'package.json', false);
-                    if (!(options.onlySpinalcom === false)) return [3 /*break*/, 8];
-                    console.log('Start installing main dependencies...');
-                    return [4 /*yield*/, (0, execNpmInstall_1.execNpmInstall)(packageJsonPath)];
-                case 7:
-                    _b.sent();
-                    _b.label = 8;
-                case 8:
-                    pathPackageToInstall = packages.map(function (itm) {
+                    tarballs = packages.map(function (itm) {
                         var _a, _b, _c;
                         var regRes = /^v?(?<Major>0|(?:[1-9]\d*))(?:\.(?<Minor>0|(?:[1-9]\d*))(?:\.(?<Patch>0|(?:[1-9]\d*)))?(?:\-(?<PreRelease>[0-9A-Z\.-]+))?(?:\+(?<Meta>[0-9A-Z\.-]+))?)?/i.exec(itm.version);
                         var version = "".concat((_a = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _a === void 0 ? void 0 : _a.Major, ".").concat((_b = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _b === void 0 ? void 0 : _b.Minor, ".").concat((_c = regRes === null || regRes === void 0 ? void 0 : regRes.groups) === null || _c === void 0 ? void 0 : _c.Patch);
@@ -128,23 +154,38 @@ function handleInstall(packageToInstall, options) {
                         var base = itm.moduleName.replace(/^@/, '').replace(/\//g, '-');
                         var candidates = [itm.tarball, "".concat(base, "-").concat(itm.version, ".tgz"), "".concat(base, "-").concat(version, ".tgz")].filter(function (x) { return !!x; });
                         var found = candidates.find(function (f) { return (0, fs_1.existsSync)((0, path_1.resolve)(tarOutputDir, f)); });
-                        return (0, path_1.resolve)(tarOutputDir, found !== null && found !== void 0 ? found : candidates[candidates.length - 1]);
+                        return { name: itm.moduleName, path: (0, path_1.resolve)(tarOutputDir, found !== null && found !== void 0 ? found : candidates[candidates.length - 1]) };
                     });
-                    console.log('Start installing spinalcom dependencies...');
-                    return [4 /*yield*/, (0, execNpmInstall_1.execNpmInstall)(packageJsonPath, pathPackageToInstall)];
-                case 9:
-                    _b.sent();
-                    if (!options.save) return [3 /*break*/, 11];
+                    console.log('Start installing dependencies...');
+                    _c.label = 11;
+                case 11:
+                    _c.trys.push([11, 13, , 15]);
+                    return [4 /*yield*/, (0, execNpmInstall_1.execNpmInstall)(packageJsonPath, tarballs, { ignoreScripts: options.ignoreScripts })];
+                case 12:
+                    _c.sent();
+                    return [3 /*break*/, 15];
+                case 13:
+                    error_2 = _c.sent();
+                    console.error((_b = error_2.message) !== null && _b !== void 0 ? _b : error_2);
+                    return [4 /*yield*/, (0, promises_1.rm)((0, path_1.resolve)(tarOutputDir, '..'), { force: true, recursive: true })];
+                case 14:
+                    _c.sent();
+                    process.exitCode = 1;
+                    return [2 /*return*/];
+                case 15: return [4 /*yield*/, (0, spinalLock_1.writeSpinalLock)(spinalLockPath, (0, spinalLock_1.makeSpinalLock)(packages, spinalLock, packageToInstall.length > 0))];
+                case 16:
+                    _c.sent();
+                    if (!options.save) return [3 /*break*/, 18];
                     return [4 /*yield*/, (0, readAndEditPackageJson_1.readAndEditPackageJson)(mainPackageJsonPath, options.addPostInstall, true, dependancies)];
-                case 10:
-                    _b.sent();
-                    _b.label = 11;
-                case 11: return [4 /*yield*/, (0, promises_1.rm)((0, path_1.resolve)(tarOutputDir, '..'), {
+                case 17:
+                    _c.sent();
+                    _c.label = 18;
+                case 18: return [4 /*yield*/, (0, promises_1.rm)((0, path_1.resolve)(tarOutputDir, '..'), {
                         force: true,
                         recursive: true,
                     })];
-                case 12:
-                    _b.sent();
+                case 19:
+                    _c.sent();
                     console.log('Install done in %d ms', Date.now() - timeStart);
                     return [2 /*return*/];
             }

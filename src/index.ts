@@ -31,7 +31,7 @@ function main() {
   program
     .name('spinalcom-utils')
     .description('CLI for some Spinalcom utilities')
-    .version('1.1.1');
+    .version('1.2.0');
 
   program
     .command('clear')
@@ -50,7 +50,7 @@ function main() {
     .option('--dry-run', 'Will do everything but stop at install', false)
     .option(
       '-o, --only-spinalcom',
-      'Install only spinalcom dependencies',
+      'Install only spinalcom dependencies (same single npm run as without it)',
       false
     )
     .option(
@@ -66,6 +66,10 @@ function main() {
       '.'
     )
     .option('-c, --cache <path>', 'path to cache directory', DEFAULT_CACHE_DIR)
+    .option('-u, --update', 'ignore spinal-lock.json: take the current head of each branch or tag', false)
+    .option('--frozen', 'install exactly the commits of spinal-lock.json, fail if one is missing', false)
+    .option('--ssh', 'clone over SSH (git@github.com:) instead of HTTPS', false)
+    .option('--ignore-scripts', 'run no package script (npm pack and npm install)', false)
     .action(handleInstall);
 
   program.parse();

@@ -102,14 +102,16 @@ var readAndEditPackageJson_1 = require("../../utils/readAndEditPackageJson");
 var getRepositoryName_1 = require("../../utils/getRepositoryName");
 var cliProgress = require("cli-progress");
 var CloneEditAndStore_1 = require("./CloneEditAndStore");
+var spinalLock_1 = require("../../utils/spinalLock");
 var promises_1 = require("fs/promises");
 var hasSeenRepo_1 = require("./hasSeenRepo");
 var pushInConfitMap_1 = require("./pushInConfitMap");
 var crypto_1 = require("crypto");
 var p_queue_1 = require("p-queue");
-function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, isDryRun, addPostInstall) {
+function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, isDryRun, addPostInstall, options) {
+    if (options === void 0) { options = {}; }
     return __awaiter(this, void 0, void 0, function () {
-        var conflitMap, seen, tmpDir, tarOutputDir, packageJson, index, name_1, multibar, resPackageJsonDep, currentGen, nextGen, queue, toDo, currentGen_1, currentGen_1_1, currPackageJson, spinalDependencies, key, element, repo, s, promises, next, error_1;
+        var conflitMap, seen, tmpDir, tarOutputDir, packageJson, index, name_1, multibar, resPackageJsonDep, currentGen, nextGen, queue, toDo, frozenErrors, currentGen_1, currentGen_1_1, currPackageJson, spinalDependencies, key, element, repo, s, promises, next, error_1;
         var e_1, _a;
         var _this = this;
         return __generator(this, function (_b) {
@@ -165,10 +167,11 @@ function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, re
                     multibar.log('downloading...');
                     _b.label = 8;
                 case 8:
-                    if (!nextGen.length) return [3 /*break*/, 14];
+                    if (!nextGen.length) return [3 /*break*/, 16];
                     currentGen = nextGen;
                     nextGen = [];
                     toDo = [];
+                    frozenErrors = [];
                     try {
                         for (currentGen_1 = (e_1 = void 0, __values(currentGen)), currentGen_1_1 = currentGen_1.next(); !currentGen_1_1.done; currentGen_1_1 = currentGen_1.next()) {
                             currPackageJson = currentGen_1_1.value;
@@ -185,6 +188,13 @@ function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, re
                                     if (s === hasSeenRepo_1.EHasSeenRepo.FOUND)
                                         continue;
                                     else if (s === hasSeenRepo_1.EHasSeenRepo.NOT_FOUND) {
+                                        if (!options.update)
+                                            repo.pin = (0, spinalLock_1.lockedCommit)(options.lock, repo);
+                                        if (options.frozen && !repo.pin) {
+                                            frozenErrors.push("".concat(repo.moduleName, " (").concat(repo.gitowner, "/").concat(repo.gitname).concat(repo.commit ? '#' + repo.commit : '', ", ") +
+                                                "from ".concat(repo.from, ") is not in spinal-lock.json or its branch changed: run without --frozen to lock it"));
+                                            continue;
+                                        }
                                         seen.add(repo);
                                         toDo.push(repo);
                                     }
@@ -202,6 +212,13 @@ function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, re
                         }
                         finally { if (e_1) throw e_1.error; }
                     }
+                    if (!frozenErrors.length) return [3 /*break*/, 10];
+                    multibar.stop();
+                    return [4 /*yield*/, (0, promises_1.rm)(tmpDir, { force: true, recursive: true })];
+                case 9:
+                    _b.sent();
+                    throw new Error(frozenErrors.join('\n'));
+                case 10:
                     promises = toDo.map(function (repo) {
                         return queue.add(function () { return __awaiter(_this, void 0, void 0, function () {
                             var bar, pj;
@@ -209,7 +226,7 @@ function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, re
                                 switch (_a.label) {
                                     case 0:
                                         bar = multibar.create(110, 0, { modulename: repo.moduleName });
-                                        return [4 /*yield*/, (0, CloneEditAndStore_1.CloneEditAndStore)(tmpDir, repo, tarOutputDir, multibar, bar, addPostInstall)];
+                                        return [4 /*yield*/, (0, CloneEditAndStore_1.CloneEditAndStore)(tmpDir, repo, tarOutputDir, multibar, bar, addPostInstall, options)];
                                     case 1:
                                         pj = _a.sent();
                                         multibar.remove(bar);
@@ -218,33 +235,33 @@ function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, re
                             });
                         }); });
                     });
-                    _b.label = 9;
-                case 9:
-                    _b.trys.push([9, 11, , 13]);
+                    _b.label = 11;
+                case 11:
+                    _b.trys.push([11, 13, , 15]);
                     return [4 /*yield*/, Promise.all(promises)];
-                case 10:
+                case 12:
                     next = _b.sent();
                     nextGen.push.apply(nextGen, __spreadArray([], __read(next), false));
-                    return [3 /*break*/, 13];
-                case 11:
+                    return [3 /*break*/, 15];
+                case 13:
                     error_1 = _b.sent();
                     console.error(error_1);
                     return [4 /*yield*/, (0, promises_1.rm)(tmpDir, {
                             force: true,
                             recursive: true,
                         })];
-                case 12:
+                case 14:
                     _b.sent();
                     process.exit(1);
-                    return [3 /*break*/, 13];
-                case 13: return [3 /*break*/, 8];
-                case 14:
+                    return [3 /*break*/, 15];
+                case 15: return [3 /*break*/, 8];
+                case 16:
                     multibar.stop();
                     return [4 /*yield*/, (0, promises_1.rm)((0, path_1.resolve)(tmpDir, 'tmp'), {
                             force: true,
                             recursive: true,
                         })];
-                case 15:
+                case 17:
                     _b.sent();
                     return [2 /*return*/, { conflitMap: conflitMap, seen: seen, tarOutputDir: tarOutputDir, dependancies: resPackageJsonDep }];
             }

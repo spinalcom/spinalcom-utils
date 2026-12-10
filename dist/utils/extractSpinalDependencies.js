@@ -23,13 +23,23 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.extractSpinalDependencies = void 0;
+exports.extractSpinalDependencies = exports.isSpinalDependency = void 0;
+var constants_1 = require("../constants");
+/** A dependency installed by spinalcom-utils: named spinal-*, or taken from a spinalcom repository on GitHub. */
+function isSpinalDependency(name, spec) {
+    var _a, _b;
+    if (name.toLowerCase().startsWith('spinal-'))
+        return true;
+    var res = constants_1.PARSE_REG_REPOSITORY.exec(spec || '');
+    return ((_b = (_a = res === null || res === void 0 ? void 0 : res.groups) === null || _a === void 0 ? void 0 : _a.owner) === null || _b === void 0 ? void 0 : _b.toLowerCase()) === constants_1.DEFAULT_GITOWNER;
+}
+exports.isSpinalDependency = isSpinalDependency;
 function extractSpinalDependencies(dependencies, spinalModules) {
     if (!dependencies)
         return;
     for (var key in dependencies) {
         if (Object.prototype.hasOwnProperty.call(dependencies, key)) {
-            if (key.toLowerCase().startsWith('spinal-')) {
+            if (isSpinalDependency(key, dependencies[key])) {
                 spinalModules.set(key, dependencies[key]);
                 delete dependencies[key];
             }

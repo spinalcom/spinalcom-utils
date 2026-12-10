@@ -23,6 +23,14 @@
  */
 
 import type { IDependencies } from '../interfaces/IPackageJson';
+import { DEFAULT_GITOWNER, PARSE_REG_REPOSITORY } from '../constants';
+
+/** A dependency installed by spinalcom-utils: named spinal-*, or taken from a spinalcom repository on GitHub. */
+export function isSpinalDependency(name: string, spec: string): boolean {
+  if (name.toLowerCase().startsWith('spinal-')) return true;
+  const res = PARSE_REG_REPOSITORY.exec(spec || '');
+  return res?.groups?.owner?.toLowerCase() === DEFAULT_GITOWNER;
+}
 
 export function extractSpinalDependencies(
   dependencies: IDependencies | undefined,
@@ -31,7 +39,7 @@ export function extractSpinalDependencies(
   if (!dependencies) return;
   for (const key in dependencies) {
     if (Object.prototype.hasOwnProperty.call(dependencies, key)) {
-      if (key.toLowerCase().startsWith('spinal-')) {
+      if (isSpinalDependency(key, dependencies[key])) {
         spinalModules.set(key, dependencies[key]);
         delete dependencies[key];
       }

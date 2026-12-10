@@ -33,13 +33,37 @@ import type { IPackageJson } from '../../interfaces/IPackageJson';
 import cliProgress = require('cli-progress');
 import { execNpmPack } from '../../utils/execNpmPack';
 
+const FULL_COMMIT = /^[0-9a-f]{40}$/i;
+
+const SSH_HINT =
+  'A private repository could not be read over HTTPS: trying SSH (git@github.com:). ' +
+  'To use SSH directly: --ssh, or once per machine: ' +
+  'git config --global url."git@github.com:".insteadOf "https://github.com/"';
+let sshHintShown = false;
+
+/** git failed because HTTPS needs a login it does not have (GitHub answers "not found" for a private repository). */
+export function isAuthError(error: unknown): boolean {
+  const message = String((error as Error)?.message ?? error);
+  return /could not read (Username|Password)|terminal prompts disabled|Authentication failed|Repository not found|Invalid username or password|Password authentication is not supported|returned error: 40[13]/i.test(
+    message
+  );
+}
+
+export interface ICloneOpt {
+  /** clone over SSH (git@github.com:) instead of HTTPS */
+  ssh?: boolean;
+  /** npm pack without running the module's scripts */
+  ignoreScripts?: boolean;
+}
+
 export async function CloneEditAndStore(
   cacheDir: string,
   repo: IGitRepo,
   tarOutputDir: string,
   multibar: cliProgress.MultiBar,
   bar: cliProgress.Bar,
-  addPostInstall: boolean
+  addPostInstall: boolean,
+  options: ICloneOpt = {}
 ): Promise<IPackageJson> {
   const repoPath = resolve(cacheDir, 'tmp', randomUUID());
   await mkdirp(repoPath);
@@ -47,23 +71,51 @@ export async function CloneEditAndStore(
     bar.update(progress, { modulename: repo.moduleName });
   };
 
-  const git: SimpleGit = simpleGit({ progress });
-  if (repo.commit) {
-    await git.raw(
-      'clone',
-      `https://github.com/${repo.gitowner}/${repo.gitname}.git`,
-      '--branch',
-      repo.commit,
-      '--single-branch',
-      repoPath
-    );
+  const httpsUrl = `https://github.com/${repo.gitowner}/${repo.gitname}.git`;
+  const sshUrl = `git@github.com:${repo.gitowner}/${repo.gitname}.git`;
+  // a commit: the one locked in spinal-lock.json, or a full commit id written in the dependency itself
+  const commit = repo.pin || (repo.commit && FULL_COMMIT.test(repo.commit) ? repo.commit : undefined);
+  const git: SimpleGit = simpleGit({ baseDir: repoPath, progress });
+  const getSources = async (url: string) => {
+    if (commit) {
+      await git.init();
+      await git.addRemote('origin', url);
+      await git.raw('fetch', '--depth', '1', 'origin', commit);
+      await git.raw('checkout', '--detach', 'FETCH_HEAD');
+    } else if (repo.commit) {
+      await git.raw('clone', '--depth', '1', '--branch', repo.commit, '--single-branch', url, repoPath);
+    } else {
+      await git.raw('clone', '--depth', '1', '--single-branch', url, repoPath);
+    }
+  };
+  if (options.ssh) {
+    await getSources(sshUrl);
   } else {
-    await git.raw(
-      'clone',
-      `https://github.com/${repo.gitowner}/${repo.gitname}.git`,
-      '--single-branch',
-      repoPath
-    );
+    try {
+      await getSources(httpsUrl);
+    } catch (error) {
+      if (!isAuthError(error)) throw error;
+      // private repository and no HTTPS login on this machine: try the SSH key
+      if (!sshHintShown) {
+        sshHintShown = true;
+        multibar.log(SSH_HINT + '\n');
+      }
+      await rm(repoPath, { force: true, recursive: true });
+      await mkdirp(repoPath);
+      try {
+        await getSources(sshUrl);
+      } catch (sshError) {
+        throw new Error(
+          `${repo.moduleName}: ${repo.gitowner}/${repo.gitname} could not be read over HTTPS (no login) ` +
+            `nor over SSH: ${(sshError as Error).message?.trim()}\n` +
+            'Add an SSH key to your GitHub account, or set up a git credential helper (gh auth setup-git).'
+        );
+      }
+    }
+  }
+  repo.sha = (await git.revparse(['HEAD'])).trim();
+  if (commit && repo.sha !== commit) {
+    throw new Error(`${repo.moduleName}: got commit ${repo.sha} instead of ${commit}`);
   }
   bar.update(100);
   const modulePackageJson = await readAndEditPackageJson(
@@ -75,7 +127,7 @@ export async function CloneEditAndStore(
     modulename: `${repo.moduleName}@${modulePackageJson.version}`,
   });
   repo.version = modulePackageJson.version;
-  repo.tarball = await execNpmPack(repoPath, tarOutputDir, repo.moduleName);
+  repo.tarball = await execNpmPack(repoPath, tarOutputDir, repo.moduleName, options.ignoreScripts);
   await rm(repoPath, {
     force: true,
     recursive: true,

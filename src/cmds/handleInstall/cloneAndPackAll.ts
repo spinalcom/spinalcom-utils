@@ -33,7 +33,17 @@ import type {
 } from '../../interfaces/IPackageJson';
 import cliProgress = require('cli-progress');
 import { consumeBatch } from '../../utils/consumeBatch';
-import { CloneEditAndStore } from './CloneEditAndStore';
+import { CloneEditAndStore, type ICloneOpt } from './CloneEditAndStore';
+import { lockedCommit, type ISpinalLock } from '../../utils/spinalLock';
+
+export interface IResolveOpt extends ICloneOpt {
+  /** spinal-lock.json read before the install */
+  lock?: ISpinalLock;
+  /** ignore the lock: take the current head of every branch or tag */
+  update?: boolean;
+  /** fail when a module is not in the lock or its branch or tag changed */
+  frozen?: boolean;
+}
 import { rm } from 'fs/promises';
 import type { IConflit } from '../../interfaces/IConflit';
 import { hasSeenRepo, EHasSeenRepo } from './hasSeenRepo';
@@ -47,7 +57,8 @@ export async function cloneAndPackAll(
   mainPackageJsonPath: string,
   resolvedConfit: IConflit,
   isDryRun: boolean,
-  addPostInstall: boolean
+  addPostInstall: boolean,
+  options: IResolveOpt = {}
 ) {
   const conflitMap = new Map<string, IGitRepo[]>();
   const seen = new Set<IGitRepo>();
@@ -101,6 +112,7 @@ export async function cloneAndPackAll(
     currentGen = nextGen;
     nextGen = [];
     let toDo: IGitRepo[] = [];
+    const frozenErrors: string[] = [];
     for (const currPackageJson of currentGen) {
       const spinalDependencies = currPackageJson.spinalDependencies;
       for (const key in spinalDependencies) {
@@ -119,6 +131,14 @@ export async function cloneAndPackAll(
           const s = hasSeenRepo(seen, repo);
           if (s === EHasSeenRepo.FOUND) continue;
           else if (s === EHasSeenRepo.NOT_FOUND) {
+            if (!options.update) repo.pin = lockedCommit(options.lock, repo);
+            if (options.frozen && !repo.pin) {
+              frozenErrors.push(
+                `${repo.moduleName} (${repo.gitowner}/${repo.gitname}${repo.commit ? '#' + repo.commit : ''}, ` +
+                  `from ${repo.from}) is not in spinal-lock.json or its branch changed: run without --frozen to lock it`
+              );
+              continue;
+            }
             seen.add(repo);
             toDo.push(repo);
           } else {
@@ -126,6 +146,11 @@ export async function cloneAndPackAll(
           }
         }
       }
+    }
+    if (frozenErrors.length) {
+      multibar.stop();
+      await rm(tmpDir, { force: true, recursive: true });
+      throw new Error(frozenErrors.join('\n'));
     }
     const promises = toDo.map((repo) => {
       return queue.add(async () => {
@@ -136,7 +161,8 @@ export async function cloneAndPackAll(
           tarOutputDir,
           multibar,
           bar,
-          addPostInstall
+          addPostInstall,
+          options
         );
         multibar.remove(bar);
         return pj;

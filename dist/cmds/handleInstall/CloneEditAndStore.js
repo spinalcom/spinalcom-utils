@@ -59,7 +59,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CloneEditAndStore = void 0;
+exports.CloneEditAndStore = exports.isAuthError = void 0;
 var path_1 = require("path");
 var mkdirp_1 = require("mkdirp");
 var readAndEditPackageJson_1 = require("../../utils/readAndEditPackageJson");
@@ -67,49 +67,136 @@ var promises_1 = require("fs/promises");
 var crypto_1 = require("crypto");
 var simple_git_1 = require("simple-git");
 var execNpmPack_1 = require("../../utils/execNpmPack");
-function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostInstall) {
+var FULL_COMMIT = /^[0-9a-f]{40}$/i;
+var SSH_HINT = 'A private repository could not be read over HTTPS: trying SSH (git@github.com:). ' +
+    'To use SSH directly: --ssh, or once per machine: ' +
+    'git config --global url."git@github.com:".insteadOf "https://github.com/"';
+var sshHintShown = false;
+/** git failed because HTTPS needs a login it does not have (GitHub answers "not found" for a private repository). */
+function isAuthError(error) {
+    var _a;
+    var message = String((_a = error === null || error === void 0 ? void 0 : error.message) !== null && _a !== void 0 ? _a : error);
+    return /could not read (Username|Password)|terminal prompts disabled|Authentication failed|Repository not found|Invalid username or password|Password authentication is not supported|returned error: 40[13]/i.test(message);
+}
+exports.isAuthError = isAuthError;
+function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostInstall, options) {
+    var _a;
+    if (options === void 0) { options = {}; }
     return __awaiter(this, void 0, void 0, function () {
-        var repoPath, progress, git, modulePackageJson, _a;
-        return __generator(this, function (_b) {
-            switch (_b.label) {
+        var repoPath, progress, httpsUrl, sshUrl, commit, git, getSources, error_1, sshError_1, _b, modulePackageJson, _c;
+        var _this = this;
+        return __generator(this, function (_d) {
+            switch (_d.label) {
                 case 0:
                     repoPath = (0, path_1.resolve)(cacheDir, 'tmp', (0, crypto_1.randomUUID)());
                     return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
                 case 1:
-                    _b.sent();
+                    _d.sent();
                     progress = function (_a) {
                         var progress = _a.progress;
                         bar.update(progress, { modulename: repo.moduleName });
                     };
-                    git = (0, simple_git_1.simpleGit)({ progress: progress });
-                    if (!repo.commit) return [3 /*break*/, 3];
-                    return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--branch', repo.commit, '--single-branch', repoPath)];
+                    httpsUrl = "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git");
+                    sshUrl = "git@github.com:".concat(repo.gitowner, "/").concat(repo.gitname, ".git");
+                    commit = repo.pin || (repo.commit && FULL_COMMIT.test(repo.commit) ? repo.commit : undefined);
+                    git = (0, simple_git_1.simpleGit)({ baseDir: repoPath, progress: progress });
+                    getSources = function (url) { return __awaiter(_this, void 0, void 0, function () {
+                        return __generator(this, function (_a) {
+                            switch (_a.label) {
+                                case 0:
+                                    if (!commit) return [3 /*break*/, 5];
+                                    return [4 /*yield*/, git.init()];
+                                case 1:
+                                    _a.sent();
+                                    return [4 /*yield*/, git.addRemote('origin', url)];
+                                case 2:
+                                    _a.sent();
+                                    return [4 /*yield*/, git.raw('fetch', '--depth', '1', 'origin', commit)];
+                                case 3:
+                                    _a.sent();
+                                    return [4 /*yield*/, git.raw('checkout', '--detach', 'FETCH_HEAD')];
+                                case 4:
+                                    _a.sent();
+                                    return [3 /*break*/, 9];
+                                case 5:
+                                    if (!repo.commit) return [3 /*break*/, 7];
+                                    return [4 /*yield*/, git.raw('clone', '--depth', '1', '--branch', repo.commit, '--single-branch', url, repoPath)];
+                                case 6:
+                                    _a.sent();
+                                    return [3 /*break*/, 9];
+                                case 7: return [4 /*yield*/, git.raw('clone', '--depth', '1', '--single-branch', url, repoPath)];
+                                case 8:
+                                    _a.sent();
+                                    _a.label = 9;
+                                case 9: return [2 /*return*/];
+                            }
+                        });
+                    }); };
+                    if (!options.ssh) return [3 /*break*/, 3];
+                    return [4 /*yield*/, getSources(sshUrl)];
                 case 2:
-                    _b.sent();
-                    return [3 /*break*/, 5];
-                case 3: return [4 /*yield*/, git.raw('clone', "https://github.com/".concat(repo.gitowner, "/").concat(repo.gitname, ".git"), '--single-branch', repoPath)];
+                    _d.sent();
+                    return [3 /*break*/, 12];
+                case 3:
+                    _d.trys.push([3, 5, , 12]);
+                    return [4 /*yield*/, getSources(httpsUrl)];
                 case 4:
-                    _b.sent();
-                    _b.label = 5;
+                    _d.sent();
+                    return [3 /*break*/, 12];
                 case 5:
+                    error_1 = _d.sent();
+                    if (!isAuthError(error_1))
+                        throw error_1;
+                    // private repository and no HTTPS login on this machine: try the SSH key
+                    if (!sshHintShown) {
+                        sshHintShown = true;
+                        multibar.log(SSH_HINT + '\n');
+                    }
+                    return [4 /*yield*/, (0, promises_1.rm)(repoPath, { force: true, recursive: true })];
+                case 6:
+                    _d.sent();
+                    return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
+                case 7:
+                    _d.sent();
+                    _d.label = 8;
+                case 8:
+                    _d.trys.push([8, 10, , 11]);
+                    return [4 /*yield*/, getSources(sshUrl)];
+                case 9:
+                    _d.sent();
+                    return [3 /*break*/, 11];
+                case 10:
+                    sshError_1 = _d.sent();
+                    throw new Error("".concat(repo.moduleName, ": ").concat(repo.gitowner, "/").concat(repo.gitname, " could not be read over HTTPS (no login) ") +
+                        "nor over SSH: ".concat((_a = sshError_1.message) === null || _a === void 0 ? void 0 : _a.trim(), "\n") +
+                        'Add an SSH key to your GitHub account, or set up a git credential helper (gh auth setup-git).');
+                case 11: return [3 /*break*/, 12];
+                case 12:
+                    _b = repo;
+                    return [4 /*yield*/, git.revparse(['HEAD'])];
+                case 13:
+                    _b.sha = (_d.sent()).trim();
+                    if (commit && repo.sha !== commit) {
+                        throw new Error("".concat(repo.moduleName, ": got commit ").concat(repo.sha, " instead of ").concat(commit));
+                    }
                     bar.update(100);
                     return [4 /*yield*/, (0, readAndEditPackageJson_1.readAndEditPackageJson)(repoPath, addPostInstall, true)];
-                case 6:
-                    modulePackageJson = _b.sent();
+                case 14:
+                    modulePackageJson = _d.sent();
                     bar.update(101, {
                         modulename: "".concat(repo.moduleName, "@").concat(modulePackageJson.version),
                     });
                     repo.version = modulePackageJson.version;
-                    _a = repo;
-                    return [4 /*yield*/, (0, execNpmPack_1.execNpmPack)(repoPath, tarOutputDir, repo.moduleName)];
-                case 7:
-                    _a.tarball = _b.sent();
+                    _c = repo;
+                    return [4 /*yield*/, (0, execNpmPack_1.execNpmPack)(repoPath, tarOutputDir, repo.moduleName, options.ignoreScripts)];
+                case 15:
+                    _c.tarball = _d.sent();
                     return [4 /*yield*/, (0, promises_1.rm)(repoPath, {
                             force: true,
                             recursive: true,
                         })];
-                case 8:
-                    _b.sent();
+                case 16:
+                    _d.sent();
                     bar.update(110);
                     return [2 /*return*/, modulePackageJson];
             }
