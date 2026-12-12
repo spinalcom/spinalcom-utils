@@ -26,6 +26,7 @@ import { resolve } from 'path';
 import { mkdirp } from 'mkdirp';
 import { readAndEditPackageJson } from '../../utils/readAndEditPackageJson';
 import { rm } from 'fs/promises';
+import { commitOfRef } from '../../utils/spinalLock';
 import { randomUUID } from 'crypto';
 import { simpleGit, SimpleGit, SimpleGitProgressEvent } from 'simple-git';
 import type { IGitRepo } from '../../interfaces/IGitRepo';
@@ -116,6 +117,15 @@ export async function CloneEditAndStore(
   repo.sha = (await git.revparse(['HEAD'])).trim();
   if (commit && repo.sha !== commit) {
     throw new Error(`${repo.moduleName}: got commit ${repo.sha} instead of ${commit}`);
+  }
+  if (repo.pin) {
+    // installed from spinal-lock.json: note the branch's latest commit, to tell the user --update would change it
+    try {
+      const refs = await git.raw('ls-remote', 'origin', ...(repo.commit ? [repo.commit] : ['HEAD']));
+      repo.latest = commitOfRef(refs, repo.commit || undefined);
+    } catch {
+      // not known: no reminder for this module
+    }
   }
   bar.update(100);
   const modulePackageJson = await readAndEditPackageJson(

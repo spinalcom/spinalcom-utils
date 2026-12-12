@@ -58,12 +58,38 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
         if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
     }
 };
+var __read = (this && this.__read) || function (o, n) {
+    var m = typeof Symbol === "function" && o[Symbol.iterator];
+    if (!m) return o;
+    var i = m.call(o), r, ar = [], e;
+    try {
+        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);
+    }
+    catch (error) { e = { error: error }; }
+    finally {
+        try {
+            if (r && !r.done && (m = i["return"])) m.call(i);
+        }
+        finally { if (e) throw e.error; }
+    }
+    return ar;
+};
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CloneEditAndStore = exports.isAuthError = void 0;
 var path_1 = require("path");
 var mkdirp_1 = require("mkdirp");
 var readAndEditPackageJson_1 = require("../../utils/readAndEditPackageJson");
 var promises_1 = require("fs/promises");
+var spinalLock_1 = require("../../utils/spinalLock");
 var crypto_1 = require("crypto");
 var simple_git_1 = require("simple-git");
 var execNpmPack_1 = require("../../utils/execNpmPack");
@@ -83,15 +109,15 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
     var _a;
     if (options === void 0) { options = {}; }
     return __awaiter(this, void 0, void 0, function () {
-        var repoPath, progress, httpsUrl, sshUrl, commit, git, getSources, error_1, sshError_1, _b, modulePackageJson, _c;
+        var repoPath, progress, httpsUrl, sshUrl, commit, git, getSources, error_1, sshError_1, _b, refs, _c, modulePackageJson, _d;
         var _this = this;
-        return __generator(this, function (_d) {
-            switch (_d.label) {
+        return __generator(this, function (_e) {
+            switch (_e.label) {
                 case 0:
                     repoPath = (0, path_1.resolve)(cacheDir, 'tmp', (0, crypto_1.randomUUID)());
                     return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
                 case 1:
-                    _d.sent();
+                    _e.sent();
                     progress = function (_a) {
                         var progress = _a.progress;
                         bar.update(progress, { modulename: repo.moduleName });
@@ -135,16 +161,16 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
                     if (!options.ssh) return [3 /*break*/, 3];
                     return [4 /*yield*/, getSources(sshUrl)];
                 case 2:
-                    _d.sent();
+                    _e.sent();
                     return [3 /*break*/, 12];
                 case 3:
-                    _d.trys.push([3, 5, , 12]);
+                    _e.trys.push([3, 5, , 12]);
                     return [4 /*yield*/, getSources(httpsUrl)];
                 case 4:
-                    _d.sent();
+                    _e.sent();
                     return [3 /*break*/, 12];
                 case 5:
-                    error_1 = _d.sent();
+                    error_1 = _e.sent();
                     if (!isAuthError(error_1))
                         throw error_1;
                     // private repository and no HTTPS login on this machine: try the SSH key
@@ -154,19 +180,19 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
                     }
                     return [4 /*yield*/, (0, promises_1.rm)(repoPath, { force: true, recursive: true })];
                 case 6:
-                    _d.sent();
+                    _e.sent();
                     return [4 /*yield*/, (0, mkdirp_1.mkdirp)(repoPath)];
                 case 7:
-                    _d.sent();
-                    _d.label = 8;
+                    _e.sent();
+                    _e.label = 8;
                 case 8:
-                    _d.trys.push([8, 10, , 11]);
+                    _e.trys.push([8, 10, , 11]);
                     return [4 /*yield*/, getSources(sshUrl)];
                 case 9:
-                    _d.sent();
+                    _e.sent();
                     return [3 /*break*/, 11];
                 case 10:
-                    sshError_1 = _d.sent();
+                    sshError_1 = _e.sent();
                     throw new Error("".concat(repo.moduleName, ": ").concat(repo.gitowner, "/").concat(repo.gitname, " could not be read over HTTPS (no login) ") +
                         "nor over SSH: ".concat((_a = sshError_1.message) === null || _a === void 0 ? void 0 : _a.trim(), "\n") +
                         'Add an SSH key to your GitHub account, or set up a git credential helper (gh auth setup-git).');
@@ -175,28 +201,41 @@ function CloneEditAndStore(cacheDir, repo, tarOutputDir, multibar, bar, addPostI
                     _b = repo;
                     return [4 /*yield*/, git.revparse(['HEAD'])];
                 case 13:
-                    _b.sha = (_d.sent()).trim();
+                    _b.sha = (_e.sent()).trim();
                     if (commit && repo.sha !== commit) {
                         throw new Error("".concat(repo.moduleName, ": got commit ").concat(repo.sha, " instead of ").concat(commit));
                     }
+                    if (!repo.pin) return [3 /*break*/, 17];
+                    _e.label = 14;
+                case 14:
+                    _e.trys.push([14, 16, , 17]);
+                    return [4 /*yield*/, git.raw.apply(git, __spreadArray(['ls-remote', 'origin'], __read((repo.commit ? [repo.commit] : ['HEAD'])), false))];
+                case 15:
+                    refs = _e.sent();
+                    repo.latest = (0, spinalLock_1.commitOfRef)(refs, repo.commit || undefined);
+                    return [3 /*break*/, 17];
+                case 16:
+                    _c = _e.sent();
+                    return [3 /*break*/, 17];
+                case 17:
                     bar.update(100);
                     return [4 /*yield*/, (0, readAndEditPackageJson_1.readAndEditPackageJson)(repoPath, addPostInstall, true)];
-                case 14:
-                    modulePackageJson = _d.sent();
+                case 18:
+                    modulePackageJson = _e.sent();
                     bar.update(101, {
                         modulename: "".concat(repo.moduleName, "@").concat(modulePackageJson.version),
                     });
                     repo.version = modulePackageJson.version;
-                    _c = repo;
+                    _d = repo;
                     return [4 /*yield*/, (0, execNpmPack_1.execNpmPack)(repoPath, tarOutputDir, repo.moduleName, options.ignoreScripts)];
-                case 15:
-                    _c.tarball = _d.sent();
+                case 19:
+                    _d.tarball = _e.sent();
                     return [4 /*yield*/, (0, promises_1.rm)(repoPath, {
                             force: true,
                             recursive: true,
                         })];
-                case 16:
-                    _d.sent();
+                case 20:
+                    _e.sent();
                     bar.update(110);
                     return [2 /*return*/, modulePackageJson];
             }

@@ -38,6 +38,7 @@ import { readAndEditPackageJson } from '../../utils/readAndEditPackageJson';
 import {
   SPINAL_LOCK_FILE_NAME,
   makeSpinalLock,
+  outdatedModules,
   readSpinalLock,
   writeSpinalLock,
 } from '../../utils/spinalLock';
@@ -173,4 +174,18 @@ export async function handleInstall(
     recursive: true,
   });
   console.log('Install done in %d ms', Date.now() - timeStart);
+  const outdated = outdatedModules(packages);
+  if (outdated.length > 0) {
+    console.log(
+      '\n%d Spinalcom module%s ha%s newer commits than %s:',
+      outdated.length,
+      outdated.length > 1 ? 's' : '',
+      outdated.length > 1 ? 've' : 's',
+      SPINAL_LOCK_FILE_NAME
+    );
+    outdated.forEach((itm) =>
+      console.log(`  ${itm.moduleName} (${itm.commit || 'default branch'}): ${itm.sha!.slice(0, 7)} -> ${itm.latest!.slice(0, 7)}`)
+    );
+    console.log('Run the install again with --update to take them (and update %s).', SPINAL_LOCK_FILE_NAME);
+  }
 }

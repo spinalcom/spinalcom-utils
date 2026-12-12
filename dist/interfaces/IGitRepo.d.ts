@@ -11,4 +11,6 @@ export interface IGitRepo {
     pin?: string;
     /** commit actually installed */
     sha?: string;
+    /** latest commit of the branch or tag on GitHub, read when the locked commit was installed */
+    latest?: string;
 }

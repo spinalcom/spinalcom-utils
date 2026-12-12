@@ -93,3 +93,26 @@ export function makeSpinalLock(repos: Iterable<IGitRepo>, previous?: ISpinalLock
 export async function writeSpinalLock(path: string, lock: ISpinalLock): Promise<void> {
   await writeFile(path, JSON.stringify(lock, null, 2) + '\n');
 }
+
+/**
+ * Commit of a branch or tag in `git ls-remote` output: the branch, else the commit a tag points to (peeled), else the
+ * tag itself; no ref = the default branch (HEAD). Undefined when the ref is not there.
+ */
+export function commitOfRef(lsRemote: string, ref?: string): string | undefined {
+  const refs = new Map<string, string>();
+  for (const line of lsRemote.split('\n')) {
+    const [sha, name] = line.trim().split(/\s+/);
+    if (sha && name) refs.set(name, sha);
+  }
+  if (!ref) return refs.get('HEAD');
+  return refs.get(`refs/heads/${ref}`) ?? refs.get(`refs/tags/${ref}^{}`) ?? refs.get(`refs/tags/${ref}`);
+}
+
+/** Modules installed from spinal-lock.json whose branch or tag has moved on since: `--update` would take them. */
+export function outdatedModules(repos: Iterable<IGitRepo>): IGitRepo[] {
+  const out: IGitRepo[] = [];
+  for (const repo of repos) {
+    if (repo.pin && repo.latest && repo.sha && repo.latest !== repo.sha) out.push(repo);
+  }
+  return out.sort((a, b) => a.moduleName.localeCompare(b.moduleName));
+}

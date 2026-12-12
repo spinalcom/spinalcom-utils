@@ -28,3 +28,10 @@ export declare function lockedCommit(lock: ISpinalLock | undefined, repo: IGitRe
  */
 export declare function makeSpinalLock(repos: Iterable<IGitRepo>, previous?: ISpinalLock, merge?: boolean): ISpinalLock;
 export declare function writeSpinalLock(path: string, lock: ISpinalLock): Promise<void>;
+/**
+ * Commit of a branch or tag in `git ls-remote` output: the branch, else the commit a tag points to (peeled), else the
+ * tag itself; no ref = the default branch (HEAD). Undefined when the ref is not there.
+ */
+export declare function commitOfRef(lsRemote: string, ref?: string): string | undefined;
+/** Modules installed from spinal-lock.json whose branch or tag has moved on since: `--update` would take them. */
+export declare function outdatedModules(repos: Iterable<IGitRepo>): IGitRepo[];

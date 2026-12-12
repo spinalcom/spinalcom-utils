@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { lockedCommit, makeSpinalLock } = require('../dist/utils/spinalLock');
+const { lockedCommit, makeSpinalLock, commitOfRef, outdatedModules } = require('../dist/utils/spinalLock');
 
 const repo = (moduleName, gitname, commit, sha, version) => ({ moduleName, gitname, gitowner: 'spinalcom', commit, from: 'x', sha, version });
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
@@ -25,4 +25,31 @@ test('full install replaces the lock, named install merges', () => {
   const merged = makeSpinalLock([repo('spinal-a', 'spinal-a', 'master', B)], prev, true);
   assert.deepStrictEqual(Object.keys(merged.modules), ['spinal-a', 'spinal-b']);
   assert.strictEqual(merged.modules['spinal-a'].commit, B);
+});
+
+test('commitOfRef: branch, peeled tag, plain tag, default branch, missing ref', () => {
+  const out = [
+    'aaaa111\tHEAD',
+    'bbbb222\trefs/heads/dev',
+    'cccc333\trefs/tags/v1.2.0',
+    'dddd444\trefs/tags/v1.2.0^{}',
+    'eeee555\trefs/tags/light',
+  ].join('\n');
+  assert.equal(commitOfRef(out), 'aaaa111');
+  assert.equal(commitOfRef(out, 'dev'), 'bbbb222');
+  assert.equal(commitOfRef(out, 'v1.2.0'), 'dddd444');
+  assert.equal(commitOfRef(out, 'light'), 'eeee555');
+  assert.equal(commitOfRef(out, 'gone'), undefined);
+  assert.equal(commitOfRef(''), undefined);
+});
+
+test('outdatedModules: only locked modules whose branch moved on', () => {
+  const repos = [
+    { moduleName: 'spinal-b', pin: 'p1', sha: 'p1', latest: 'n1' },     // locked, branch moved: listed
+    { moduleName: 'spinal-a', pin: 'p2', sha: 'p2', latest: 'n2' },     // listed, sorted first
+    { moduleName: 'spinal-c', pin: 'p3', sha: 'p3', latest: 'p3' },     // up to date
+    { moduleName: 'spinal-d', sha: 'x', latest: 'y' },                  // not from the lock (--update or new)
+    { moduleName: 'spinal-e', pin: 'p5', sha: 'p5' },                   // latest unknown (ls-remote failed)
+  ];
+  assert.deepEqual(outdatedModules(repos).map((r) => r.moduleName), ['spinal-a', 'spinal-b']);
 });

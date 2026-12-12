@@ -133,6 +133,8 @@ tree stays the same. A module that is new, or whose branch or tag changed in a p
 `spinalconflit.json`), takes the current head of that branch or tag and the lock is updated.
 
 - `--update`: take the current head of every branch or tag and rewrite the lock.
+- At the end of an install from the lock, the modules whose branch or tag has newer commits on GitHub are listed,
+  with a reminder that `--update` takes them.
 - `--frozen`: install exactly the lock (for servers and CI); stops before installing if a module is missing from it or
   its branch changed.
 - Installing named modules (`spinalcom-utils install spinal-x`) adds them to the lock and keeps the other entries.

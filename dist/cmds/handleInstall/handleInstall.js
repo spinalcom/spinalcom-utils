@@ -76,7 +76,7 @@ var spinalLock_1 = require("../../utils/spinalLock");
 function handleInstall(packageToInstall, options) {
     var _a, _b;
     return __awaiter(this, void 0, void 0, function () {
-        var timeStart, cacheDirPath, mainPackageJsonPath, conflitFilePath, resolvedConfit, missing, spinalLockPath, spinalLock, resolved, error_1, conflitMap, seen, tarOutputDir, dependancies, packages_1, res, packages, packageJsonPath, tarballs, error_2;
+        var timeStart, cacheDirPath, mainPackageJsonPath, conflitFilePath, resolvedConfit, missing, spinalLockPath, spinalLock, resolved, error_1, conflitMap, seen, tarOutputDir, dependancies, packages_1, res, packages, packageJsonPath, tarballs, error_2, outdated;
         return __generator(this, function (_c) {
             switch (_c.label) {
                 case 0:
@@ -187,6 +187,14 @@ function handleInstall(packageToInstall, options) {
                 case 19:
                     _c.sent();
                     console.log('Install done in %d ms', Date.now() - timeStart);
+                    outdated = (0, spinalLock_1.outdatedModules)(packages);
+                    if (outdated.length > 0) {
+                        console.log('\n%d Spinalcom module%s ha%s newer commits than %s:', outdated.length, outdated.length > 1 ? 's' : '', outdated.length > 1 ? 've' : 's', spinalLock_1.SPINAL_LOCK_FILE_NAME);
+                        outdated.forEach(function (itm) {
+                            return console.log("  ".concat(itm.moduleName, " (").concat(itm.commit || 'default branch', "): ").concat(itm.sha.slice(0, 7), " -> ").concat(itm.latest.slice(0, 7)));
+                        });
+                        console.log('Run the install again with --update to take them (and update %s).', spinalLock_1.SPINAL_LOCK_FILE_NAME);
+                    }
                     return [2 /*return*/];
             }
         });

@@ -80,8 +80,24 @@ var __values = (this && this.__values) || function(o) {
     };
     throw new TypeError(s ? "Object is not iterable." : "Symbol.iterator is not defined.");
 };
+var __read = (this && this.__read) || function (o, n) {
+    var m = typeof Symbol === "function" && o[Symbol.iterator];
+    if (!m) return o;
+    var i = m.call(o), r, ar = [], e;
+    try {
+        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);
+    }
+    catch (error) { e = { error: error }; }
+    finally {
+        try {
+            if (r && !r.done && (m = i["return"])) m.call(i);
+        }
+        finally { if (e) throw e.error; }
+    }
+    return ar;
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.writeSpinalLock = exports.makeSpinalLock = exports.lockedCommit = exports.repositoryOf = exports.readSpinalLock = exports.SPINAL_LOCK_FILE_NAME = void 0;
+exports.outdatedModules = exports.commitOfRef = exports.writeSpinalLock = exports.makeSpinalLock = exports.lockedCommit = exports.repositoryOf = exports.readSpinalLock = exports.SPINAL_LOCK_FILE_NAME = void 0;
 var promises_1 = require("fs/promises");
 exports.SPINAL_LOCK_FILE_NAME = 'spinal-lock.json';
 function readSpinalLock(path) {
@@ -186,4 +202,53 @@ function writeSpinalLock(path, lock) {
     });
 }
 exports.writeSpinalLock = writeSpinalLock;
+/**
+ * Commit of a branch or tag in `git ls-remote` output: the branch, else the commit a tag points to (peeled), else the
+ * tag itself; no ref = the default branch (HEAD). Undefined when the ref is not there.
+ */
+function commitOfRef(lsRemote, ref) {
+    var e_3, _a;
+    var _b, _c;
+    var refs = new Map();
+    try {
+        for (var _d = __values(lsRemote.split('\n')), _e = _d.next(); !_e.done; _e = _d.next()) {
+            var line = _e.value;
+            var _f = __read(line.trim().split(/\s+/), 2), sha = _f[0], name_2 = _f[1];
+            if (sha && name_2)
+                refs.set(name_2, sha);
+        }
+    }
+    catch (e_3_1) { e_3 = { error: e_3_1 }; }
+    finally {
+        try {
+            if (_e && !_e.done && (_a = _d.return)) _a.call(_d);
+        }
+        finally { if (e_3) throw e_3.error; }
+    }
+    if (!ref)
+        return refs.get('HEAD');
+    return (_c = (_b = refs.get("refs/heads/".concat(ref))) !== null && _b !== void 0 ? _b : refs.get("refs/tags/".concat(ref, "^{}"))) !== null && _c !== void 0 ? _c : refs.get("refs/tags/".concat(ref));
+}
+exports.commitOfRef = commitOfRef;
+/** Modules installed from spinal-lock.json whose branch or tag has moved on since: `--update` would take them. */
+function outdatedModules(repos) {
+    var e_4, _a;
+    var out = [];
+    try {
+        for (var repos_2 = __values(repos), repos_2_1 = repos_2.next(); !repos_2_1.done; repos_2_1 = repos_2.next()) {
+            var repo = repos_2_1.value;
+            if (repo.pin && repo.latest && repo.sha && repo.latest !== repo.sha)
+                out.push(repo);
+        }
+    }
+    catch (e_4_1) { e_4 = { error: e_4_1 }; }
+    finally {
+        try {
+            if (repos_2_1 && !repos_2_1.done && (_a = repos_2.return)) _a.call(repos_2);
+        }
+        finally { if (e_4) throw e_4.error; }
+    }
+    return out.sort(function (a, b) { return a.moduleName.localeCompare(b.moduleName); });
+}
+exports.outdatedModules = outdatedModules;
 //# sourceMappingURL=spinalLock.js.map
