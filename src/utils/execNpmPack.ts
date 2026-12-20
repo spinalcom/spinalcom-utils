@@ -31,10 +31,11 @@ import { exec } from 'child_process';
 export async function execNpmPack(
   repoPath: string,
   tarOutputDir: string,
-  moduleName: string
+  moduleName: string,
+  ignoreScripts = false
 ): Promise<string | undefined> {
   return new Promise<string | undefined>((resolve, reject) => {
-    const cmd = `npm pack --json --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2)`;
+    const cmd = `npm pack --json${ignoreScripts ? ' --ignore-scripts' : ''} --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2)`;
     const childProcess = exec(cmd, { cwd: tarOutputDir, shell: '/bin/bash', maxBuffer: 64 * 1024 * 1024 });
     let stdout = '';
     childProcess.stdout?.on('data', (d) => (stdout += d));

@@ -33,12 +33,13 @@ const readAndEditPackageJson_1 = require("../../utils/readAndEditPackageJson");
 const getRepositoryName_1 = require("../../utils/getRepositoryName");
 const cliProgress = require("cli-progress");
 const CloneEditAndStore_1 = require("./CloneEditAndStore");
+const spinalLock_1 = require("../../utils/spinalLock");
 const promises_1 = require("fs/promises");
 const hasSeenRepo_1 = require("./hasSeenRepo");
 const pushInConfitMap_1 = require("./pushInConfitMap");
 const crypto_1 = require("crypto");
 const p_queue_1 = __importDefault(require("p-queue"));
-async function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, isDryRun, addPostInstall) {
+async function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPath, resolvedConfit, isDryRun, addPostInstall, options = {}) {
     const conflitMap = new Map();
     const seen = new Set();
     await (0, mkdirp_1.mkdirp)(cacheDirPath);
@@ -83,6 +84,7 @@ async function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPa
         currentGen = nextGen;
         nextGen = [];
         let toDo = [];
+        const frozenErrors = [];
         for (const currPackageJson of currentGen) {
             const spinalDependencies = currPackageJson.spinalDependencies;
             for (const key in spinalDependencies) {
@@ -97,6 +99,13 @@ async function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPa
                     if (s === hasSeenRepo_1.EHasSeenRepo.FOUND)
                         continue;
                     else if (s === hasSeenRepo_1.EHasSeenRepo.NOT_FOUND) {
+                        if (!options.update)
+                            repo.pin = (0, spinalLock_1.lockedCommit)(options.lock, repo);
+                        if (options.frozen && !repo.pin) {
+                            frozenErrors.push(`${repo.moduleName} (${repo.gitowner}/${repo.gitname}${repo.commit ? '#' + repo.commit : ''}, ` +
+                                `from ${repo.from}) is not in spinal-lock.json or its branch changed: run without --frozen to lock it`);
+                            continue;
+                        }
                         seen.add(repo);
                         toDo.push(repo);
                     }
@@ -106,10 +115,15 @@ async function cloneAndPackAll(packageToInstall, cacheDirPath, mainPackageJsonPa
                 }
             }
         }
+        if (frozenErrors.length) {
+            multibar.stop();
+            await (0, promises_1.rm)(tmpDir, { force: true, recursive: true });
+            throw new Error(frozenErrors.join('\n'));
+        }
         const promises = toDo.map((repo) => {
             return queue.add(async () => {
                 const bar = multibar.create(110, 0, { modulename: repo.moduleName });
-                const pj = await (0, CloneEditAndStore_1.CloneEditAndStore)(tmpDir, repo, tarOutputDir, multibar, bar, addPostInstall);
+                const pj = await (0, CloneEditAndStore_1.CloneEditAndStore)(tmpDir, repo, tarOutputDir, multibar, bar, addPostInstall, options);
                 multibar.remove(bar);
                 return pj;
             });

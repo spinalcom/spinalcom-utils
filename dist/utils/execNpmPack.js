@@ -30,9 +30,9 @@ const child_process_1 = require("child_process");
  * npm pack of a module into tarOutputDir. Resolves with the file name npm wrote (from npm pack --json), or undefined
  * when npm did not say it: the name is not always <name>-<x.y.z>.tgz (a version like "v1.1.0" is kept as is).
  */
-async function execNpmPack(repoPath, tarOutputDir, moduleName) {
+async function execNpmPack(repoPath, tarOutputDir, moduleName, ignoreScripts = false) {
     return new Promise((resolve, reject) => {
-        const cmd = `npm pack --json --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2)`;
+        const cmd = `npm pack --json${ignoreScripts ? ' --ignore-scripts' : ''} --pack-destination="${tarOutputDir}" "${repoPath}" 2> >(grep -v \"npm notice\" >&2)`;
         const childProcess = (0, child_process_1.exec)(cmd, { cwd: tarOutputDir, shell: '/bin/bash', maxBuffer: 64 * 1024 * 1024 });
         let stdout = '';
         childProcess.stdout?.on('data', (d) => (stdout += d));
